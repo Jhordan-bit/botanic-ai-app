@@ -1,8 +1,11 @@
 package com.example.botanic_ai
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -15,9 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.example.botanic_ai.ui.theme.BotanicAITheme
 import kotlinx.coroutines.launch
@@ -40,11 +44,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun BotanicAiScreenContainer(modifier: Modifier = Modifier) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var pendingPhotoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var capturedUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var capturedUri by remember { mutableStateOf<Uri?>(null) }
     var isLoadingAi by remember { mutableStateOf(false) }
     var aiResponse by remember { mutableStateOf<PlantAiResponse?>(null) }
 
@@ -63,7 +67,7 @@ private fun BotanicAiScreenContainer(modifier: Modifier = Modifier) {
                         plantName = "Error al analizar",
                         scientificName = "",
                         characteristics = err.message ?: "No se pudo consultar el backend.",
-                        benefits = "Revisa que Main esté corriendo en 8080 y que el emulador use 10.0.2.2."
+                        benefits = "Verifica que el servicio en Render esté activo y tenga conexión."
                     )
                 }
             )
@@ -87,14 +91,41 @@ private fun BotanicAiScreenContainer(modifier: Modifier = Modifier) {
         }
     }
 
-    CameraCaptureScreen(
-        onTakePhotoClick = {
-            val uri = createTempImageUri(context)
-            pendingPhotoUri = uri
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted: Boolean ->
+        if (granted) {
+            val uri = pendingPhotoUri ?: createTempImageUri(context).also { pendingPhotoUri = it }
             takePictureLauncher.launch(uri)
-        },
+        } else {
+            pendingPhotoUri = null
+            Toast.makeText(
+                context,
+                "Necesitas conceder el permiso de cámara para tomar fotos.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    fun launchCameraFlow() {
+        val uri = createTempImageUri(context)
+        pendingPhotoUri = uri
+
+        val hasCameraPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasCameraPermission) {
+            takePictureLauncher.launch(uri)
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    CameraCaptureScreen(
+        onTakePhotoClick = { launchCameraFlow() },
         onGalleryImageSelected = { uri ->
-            // Aquí llega la Uri cuando eliges una foto en el botón de galería
             analizarImagen(uri)
         },
         capturedOrSelectedUri = capturedUri,

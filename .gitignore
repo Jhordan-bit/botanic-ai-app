@@ -1,0 +1,26 @@
+# Archivos locales con rutas o SDKs de tu PC
+local.properties
+
+# Build y caché de Gradle / Android Studio
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Archivos de IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.navigation/
+
+# OS
+.DS_Store
+Thumbs.db
